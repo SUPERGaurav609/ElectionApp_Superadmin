@@ -4245,7 +4245,8 @@ export default function Clients() {
       {/* 7-Step Onboarding Stepper Wizard Modal (SRS Sec 8 & Sec 70) */}
       <OnboardingWizardModal
         isOpen={showWizard}
-        onClose={() => setShowWizard(false)}
+        editTenant={selectedClient}
+        onClose={() => { setShowWizard(false); setSelectedClient(null); }}
         onSuccess={() => loadClients()}
       />
 
@@ -4325,7 +4326,8 @@ export default function Clients() {
               onClick={() => {
                 const c = activeMenu.client;
                 setActiveMenu(null);
-                openModal('EDIT', c);
+                setSelectedClient(c);
+                setShowWizard(true);
               }}
               className="w-full px-3 py-2 text-left flex items-center gap-2 text-blue-700 hover:bg-blue-50 transition-colors cursor-pointer font-medium"
             >

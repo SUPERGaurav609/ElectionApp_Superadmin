@@ -252,7 +252,31 @@ const INDIAN_STATES = [
   'Dadra & Nagar Haveli', 'Daman & Diu', 'Lakshadweep', 'Puducherry', 'Andaman & Nicobar',
 ];
 
-export default function OnboardingWizardModal({ isOpen, onClose, onSuccess }) {
+export default function OnboardingWizardModal({ isOpen, onClose, onSuccess, editTenant = null }) {
+  useEffect(() => {
+    if (isOpen && editTenant) {
+      setCurrentStep(1);
+      setError('');
+      setForm(f => ({
+        ...f,
+        name: editTenant.name || '',
+        slug: editTenant.slug || '',
+        leaderName: editTenant.leaderName || editTenant.branding?.leaderName || '',
+        contactPerson: editTenant.contactPerson || '',
+        mobileNumber: editTenant.mobileNumber || '',
+        email: editTenant.email || '',
+        gstin: editTenant.gstin || '',
+        billingState: editTenant.billingState || '',
+        billingAddress: editTenant.billingAddress || '',
+        electionType: editTenant.electionType || 'vidhan_sabha',
+        customDomain: editTenant.customDomain || '',
+        planId: editTenant.planId?._id || editTenant.planId || '',
+        branding: { ...f.branding, ...(editTenant.branding || {}) },
+        settings: { ...f.settings, ...(editTenant.settings || {}) },
+      }));
+    }
+  }, [isOpen, editTenant]);
+
   const [currentStep, setCurrentStep] = useState(1);
   const [loadingPlans, setLoadingPlans] = useState(false);
   const [plans, setPlans] = useState([]);
@@ -1449,7 +1473,7 @@ function validateStep(step) {
         setError('At least one registration field (such as Mobile Number or Full Name) is required for citizen sign-up.');
         return false;
       }
-    } else if (step === 7) {
+    } else if (step === 7 && !editTenant) {
       if (!form.adminUser.name?.trim()) { setError('Admin User Name is required.'); return false; }
       if (!form.adminUser.email?.trim()) { setError('Admin Email is required.'); return false; }
       if (!form.adminUser.password?.trim()) { setError('Admin Password is required.'); return false; }
@@ -1514,7 +1538,9 @@ function validateStep(step) {
         socialIntegration: form.socialIntegration,
       };
 
-      const result = await tenantsService.onboardFull(payload);
+      const result = editTenant
+        ? await tenantsService.updateTenant(editTenant._id, payload)
+        : await tenantsService.onboardFull(payload);
 
       // Auto-provision Master Area Hierarchy if Master Scope selected
       const createdTenantId = result?._id || result?.tenant?._id;
