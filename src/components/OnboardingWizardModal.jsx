@@ -273,6 +273,20 @@ export default function OnboardingWizardModal({ isOpen, onClose, onSuccess, edit
         planId: editTenant.planId?._id || editTenant.planId || '',
         branding: { ...f.branding, ...(editTenant.branding || {}) },
         settings: { ...f.settings, ...(editTenant.settings || {}) },
+        socialIntegration: {
+          enabled: Boolean(editTenant.socialIntegration?.enabled),
+          graphVersion: editTenant.socialIntegration?.graphVersion || 'v27.0',
+          facebookPageId: editTenant.socialIntegration?.facebookPageId || '',
+          instagramBusinessId:
+            editTenant.socialIntegration?.instagramBusinessId || '',
+          metaAccessToken: '',
+          syncIntervalMs: editTenant.socialIntegration?.syncIntervalMs || 60000,
+          accessTokenConfigured: Boolean(
+            editTenant.socialIntegration?.accessTokenConfigured,
+          ),
+          tokenHint: editTenant.socialIntegration?.tokenHint || null,
+          clearAccessToken: false,
+        },
       }));
     }
   }, [isOpen, editTenant]);
@@ -618,9 +632,11 @@ export default function OnboardingWizardModal({ isOpen, onClose, onSuccess, edit
       loadMasterVidhanSabhas({ stateId });
       loadMasterBlocks({ stateId });
       loadMasterWards({ stateId });
-      masterAreasService.getAreas({ levelType: 'municipal_body', stateId })
-        .then(res => setMasterMunicipalBodies(Array.isArray(res) ? res : (res?.data || [])))
-        .catch(() => setMasterMunicipalBodies([]));
+      if (typeof masterAreasService.getAreas === 'function') {
+        masterAreasService.getAreas({ levelType: 'municipal_body', stateId })
+          .then(res => setMasterMunicipalBodies(Array.isArray(res) ? res : (res?.data || [])))
+          .catch(() => setMasterMunicipalBodies([]));
+      }
     }
     updateScopeAndLevels({ stateId, lokSabhaId: '', districtId: '', vidhanSabhaId: '' });
   }
@@ -1538,8 +1554,25 @@ function validateStep(step) {
         socialIntegration: form.socialIntegration,
       };
 
+      const updatePayload = {
+        name: payload.name,
+        leaderName: payload.leaderName,
+        contactPerson: payload.contactPerson,
+        mobileNumber: payload.mobileNumber,
+        email: payload.email,
+        gstin: payload.gstin,
+        billingState: payload.billingState,
+        billingAddress: payload.billingAddress,
+        electionType: payload.electionType,
+        ...(payload.customDomain ? { customDomain: payload.customDomain } : {}),
+        ...(payload.planId ? { planId: payload.planId } : {}),
+        branding: payload.branding,
+        settings: payload.settings,
+        socialIntegration: payload.socialIntegration,
+      };
+
       const result = editTenant
-        ? await tenantsService.updateTenant(editTenant._id, payload)
+        ? await tenantsService.update(editTenant._id, updatePayload)
         : await tenantsService.onboardFull(payload);
 
       // Auto-provision Master Area Hierarchy if Master Scope selected
@@ -1570,7 +1603,15 @@ function validateStep(step) {
 
       if (onSuccess) onSuccess();
     } catch (err) {
-      setError(err?.response?.data?.message || 'Tenant onboarding failed. Please check form data and retry.');
+      const responseMessage = err?.response?.data?.message;
+      const message = Array.isArray(responseMessage)
+        ? responseMessage.join(', ')
+        : responseMessage;
+      setError(
+        message ||
+          err?.message ||
+          'Tenant update failed. Please check the form data and retry.',
+      );
     } finally {
       setSubmitting(false);
     }
